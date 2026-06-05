@@ -69,3 +69,6 @@ x86/
 
 # Publish Web Output
 *.[Pp]ublish.xml
+
+### Project planning docs (design/plan markdown — kept local, not committed)
+/docs/

@@ -1,6 +1,6 @@
 Project:
   Name: "TetrisClone"
-  StartScene: 15191860190705874248
+  StartScene: 15430512407882383968
   AssetDirectory: "Assets"
   AssetRegistryPath: AssetRegistry.tfr
   ScriptModulePath: "Scripts/bin/Debug/TetrisClone.dll"

@@ -1,10 +1,10 @@
 Scene: Timefall Scene
 Entities:
-  - Entity: 7505845761197710784
+  - Entity: 16874007130604462404
     TagComponent:
       Tag: Camera
     TransformComponent:
-      Position: [0, 0, 0]
+      Position: [5, 10, 0]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     CameraComponent:
@@ -13,24 +13,17 @@ Entities:
         PerspectiveFOV: 45
         PerspectiveNear: 0.01
         PerspectiveFar: 1000
-        OrthographicSize: 10
+        OrthographicSize: 22
         OrthographicNear: -1
         OrthographicFar: 1
       Primary: true
       FixedAspectRatio: false
-  - Entity: 432310961663549271
+  - Entity: 6710434557534366062
     TagComponent:
-      Tag: Square
+      Tag: Game Manager
     TransformComponent:
       Position: [0, 0, 0]
       Rotation: [0, 0, 0]
-      Scale: [4, 4, 4]
-    SpriteRendererComponent:
-      Color: [1, 1, 1, 1]
-      Texture:
-        Width: 64
-        Height: 64
-        InternalFormat: 32849
-        DataFormat: 6407
-        Path: Textures\Black.jpg
-      TilingFactor: 1
+      Scale: [1, 1, 1]
+    ScriptComponent:
+      ModuleName: Tetris.GameManager

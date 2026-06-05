@@ -1,0 +1,67 @@
+Scene: Timefall Scene
+Entities:
+  - Entity: 405134900490169212
+    TagComponent:
+      Tag: Button Text
+    TransformComponent:
+      Position: [-0.2547655, -0.21152893, 0.1]
+      Rotation: [0, -0, 0]
+      Scale: [0.35850522, 0.97109604, 0.39]
+    RelationshipComponent:
+      Parent: 69719361267620028
+      Children:
+        []
+    TextComponent:
+      Text: Play
+      Color: [1, 1, 1, 1]
+      Kerning: 0
+      LineSpacing: 0
+  - Entity: 69719361267620028
+    TagComponent:
+      Tag: Play Button
+    TransformComponent:
+      Position: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [4, 1.2, 1]
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        - 405134900490169212
+    ScriptComponent:
+      ModuleName: Tetris.PlayButton
+      ScriptFields:
+        []
+    SpriteRendererComponent:
+      Color: [0.22007722, 0.22007722, 0.22007722, 1]
+      TextureHandle: 0
+      TilingFactor: 1
+  - Entity: 10495918890427057345
+    TagComponent:
+      Tag: Title
+    TransformComponent:
+      Position: [-1.696388, 3.5, 0.1]
+      Rotation: [0, -0, 0]
+      Scale: [1.5, 1.5, 1.5]
+    TextComponent:
+      Text: TETRIS
+      Color: [1, 1, 1, 1]
+      Kerning: 0
+      LineSpacing: 0
+  - Entity: 13125419679229920586
+    TagComponent:
+      Tag: Camera
+    TransformComponent:
+      Position: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    CameraComponent:
+      Camera:
+        ProjectionType: 1
+        PerspectiveFOV: 45
+        PerspectiveNear: 0.01
+        PerspectiveFar: 1000
+        OrthographicSize: 10
+        OrthographicNear: -1
+        OrthographicFar: 1
+      Primary: true
+      FixedAspectRatio: false
