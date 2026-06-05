@@ -80,6 +80,28 @@ namespace Tetris
             return cleared;
         }
 
+        // Recolors the cells of every full row white (the line-clear flash) and returns the count.
+        // Does NOT remove anything — call ClearFullRows after the flash delay.
+        public int FlashFullRows()
+        {
+            int count = 0;
+            Vector4 white = new Vector4(1f, 1f, 1f, 1f);
+            for (int row = 0; row < TotalRows; row++)
+            {
+                if (!IsRowFull(row))
+                    continue;
+
+                count++;
+                for (int c = 0; c < Columns; c++)
+                {
+                    SpriteRendererComponent? sprite = m_Cells[c, row].GetComponent<SpriteRendererComponent>();
+                    if (sprite != null)
+                        sprite.Color = white;
+                }
+            }
+            return count;
+        }
+
         private bool IsRowFull(int row)
         {
             for (int c = 0; c < Columns; c++)

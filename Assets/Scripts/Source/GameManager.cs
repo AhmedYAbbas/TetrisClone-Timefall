@@ -3,8 +3,7 @@ using Timefall;
 namespace Tetris
 {
     // The single scripted entity in the Game scene. Owns the gameplay systems and drives the loop.
-    // 8.6: scoring (line clears + drops), level-based gravity speed, a text HUD, and a game-over
-    // state with restart (R / Enter). Completes the playable game.
+    // Polish: a line-clear flash (full rows flash white briefly before clearing) and a pause toggle.
     public class GameManager : Entity
     {
         private const int SpawnRow = 18;
@@ -12,6 +11,7 @@ namespace Tetris
         private const float SoftDropInterval = 0.12f;
         private const float LockDelay = 0.5f;
         private const int MaxLockResets = 15;
+        private const float FlashDuration = 0.18f; // line-clear flash hold before rows are removed
 
         private Board m_Board = null!;
         private SevenBag m_Bag = null!;
@@ -29,6 +29,9 @@ namespace Tetris
         private float m_LockTimer;
         private int m_LockResets;
         private bool m_GameOver;
+        private bool m_Paused;
+        private bool m_Clearing;
+        private float m_ClearTimer;
 
         public override void OnCreate()
         {
@@ -58,6 +61,30 @@ namespace Tetris
                 return;
             }
 
+            // Pause (P) — freezes gameplay and the line-clear flash.
+            if (Input.IsKeyPressedThisFrame(KeyCode.P))
+            {
+                m_Paused = !m_Paused;
+                m_Hud.ShowPaused(m_Paused);
+            }
+            if (m_Paused)
+                return;
+
+            // Line-clear flash in progress: hold, then remove the rows, score, and spawn.
+            if (m_Clearing)
+            {
+                m_ClearTimer += ts;
+                if (m_ClearTimer >= FlashDuration)
+                {
+                    int cleared = m_Board.ClearFullRows();
+                    m_Scorer.AddLineClears(cleared);
+                    UpdateStats();
+                    m_Clearing = false;
+                    SpawnNextPiece();
+                }
+                return;
+            }
+
             if (m_Piece == null)
                 return;
 
@@ -75,7 +102,8 @@ namespace Tetris
                 while (m_Piece.TryMove(0, -1, m_Board))
                     dist++;
                 m_Scorer.AddHardDrop(dist);
-                LockAndSpawn();
+                UpdateStats();
+                LockPiece();
                 return;
             }
 
@@ -97,7 +125,7 @@ namespace Tetris
                 movedHorizontally = true;
             }
 
-            // 4. Gravity (soft drop shortens the interval and scores 1 per cell; speed scales with level).
+            // 4. Gravity (soft drop shortens the interval and scores; speed scales with level).
             bool softDrop = Input.IsKeyDown(KeyCode.Down) || Input.IsKeyDown(KeyCode.S);
             if (Input.IsKeyPressedThisFrame(KeyCode.Down) || Input.IsKeyPressedThisFrame(KeyCode.S))
                 m_GravityTimer = SoftDropInterval; // start soft-drop cadence fresh (no carried-over burst)
@@ -133,7 +161,7 @@ namespace Tetris
                 m_LockTimer += ts;
                 if (m_LockTimer >= LockDelay)
                 {
-                    LockAndSpawn();
+                    LockPiece();
                     return;
                 }
             }
@@ -174,18 +202,29 @@ namespace Tetris
             m_Hud.ShowHold(m_HoldType);
         }
 
-        private void LockAndSpawn()
+        // Locks the active piece. If it completed rows, flash them and enter the clearing state;
+        // otherwise spawn the next piece immediately. The actual clear + scoring happen after the
+        // flash (in OnUpdate's clearing branch).
+        private void LockPiece()
         {
             m_Piece!.Lock(m_Board, m_BoardNode);
-            int cleared = m_Board.ClearFullRows();
-            m_Scorer.AddLineClears(cleared);
-            UpdateStats();
+            m_Piece = null;
+            m_Hud.UpdateGhost(null, m_Board); // hide the ghost during the flash/clear
 
             m_GravityTimer = 0f;
             m_LockTimer = 0f;
             m_LockResets = 0;
             m_HoldUsed = false;
-            SpawnNextPiece();
+
+            if (m_Board.FlashFullRows() > 0)
+            {
+                m_Clearing = true;
+                m_ClearTimer = 0f;
+            }
+            else
+            {
+                SpawnNextPiece();
+            }
         }
 
         private void SpawnNextPiece()

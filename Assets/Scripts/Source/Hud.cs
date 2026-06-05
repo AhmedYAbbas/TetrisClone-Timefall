@@ -3,7 +3,7 @@ using Timefall;
 namespace Tetris
 {
     // Owns the non-interactive piece displays (ghost, hold, next-queue) and the text HUD (score,
-    // level, lines, game-over). Each cell display is a CellGroup; each readout is a runtime
+    // level, lines, game-over, paused). Each cell display is a CellGroup; each readout is a runtime
     // TextComponent (default font). Constructed in GameManager.OnCreate so the scene context exists.
     public class Hud
     {
@@ -19,6 +19,7 @@ namespace Tetris
         private readonly TextComponent m_Level;
         private readonly TextComponent m_Lines;
         private readonly TextComponent m_GameOver;
+        private readonly TextComponent m_Paused;
 
         public Hud(int previewCount)
         {
@@ -30,6 +31,7 @@ namespace Tetris
             m_Level = MakeText("LevelText", new Vector3(-7.5f, 11f, 0f), 1.0f);
             m_Lines = MakeText("LinesText", new Vector3(-7.5f, 9f, 0f), 1.0f);
             m_GameOver = MakeText("GameOverText", new Vector3(-2.5f, 11f, 0.2f), 1.0f);
+            m_Paused = MakeText("PausedText", new Vector3(3.6f, 10f, 0.2f), 1.0f);
         }
 
         public void ShowStats(int score, int level, int lines)
@@ -40,6 +42,8 @@ namespace Tetris
         }
 
         public void ShowGameOver(int score) => m_GameOver.Text = $"GAME OVER - Score {score} - R to restart";
+
+        public void ShowPaused(bool paused) => m_Paused.Text = paused ? "PAUSED" : "";
 
         // Translucent landing preview that tracks the active piece — call every frame.
         public void UpdateGhost(ActivePiece? piece, Board board)
@@ -83,13 +87,26 @@ namespace Tetris
             }
         }
 
-        // Draw a piece's spawn shape (box-local offsets) at a panel origin.
+        // Draw a piece centered on a panel origin, so every shape (O, I, ...) sits consistently
+        // regardless of where its cells fall within its bounding box.
         private static void RenderPiece(CellGroup group, PieceType type, float originX, float originY)
         {
             (int x, int y)[] offsets = Tetromino.SpawnOffsets(type);
+
+            int minX = offsets[0].x, maxX = offsets[0].x, minY = offsets[0].y, maxY = offsets[0].y;
+            foreach (var (x, y) in offsets)
+            {
+                minX = Math.Min(minX, x);
+                maxX = Math.Max(maxX, x);
+                minY = Math.Min(minY, y);
+                maxY = Math.Max(maxY, y);
+            }
+            float cx = (minX + maxX) * 0.5f; // bounding-box center to subtract
+            float cy = (minY + maxY) * 0.5f;
+
             var positions = new (float x, float y)[4];
             for (int i = 0; i < 4; i++)
-                positions[i] = (originX + offsets[i].x, originY + offsets[i].y);
+                positions[i] = (originX + offsets[i].x - cx, originY + offsets[i].y - cy);
             group.Set(positions, Tetromino.Color(type));
         }
 
