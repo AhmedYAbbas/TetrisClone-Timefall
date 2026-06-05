@@ -37,5 +37,55 @@ namespace Tetris
 
         // Record a locked cell entity at (col, row).
         public void SetCell(int col, int row, Entity cell) => m_Cells[col, row] = cell;
+
+        // Clears every full row, drops the rows above down to fill the gaps, and returns how many
+        // rows were cleared. One bottom-up compaction pass: each surviving row is packed down to the
+        // next write position (its cell entities moved to match), and full rows have their cell
+        // entities destroyed (deferred). The grid stays the collision source of truth throughout.
+        public int ClearFullRows()
+        {
+            int cleared = 0;
+            int writeRow = 0;
+
+            for (int readRow = 0; readRow < TotalRows; readRow++)
+            {
+                if (IsRowFull(readRow))
+                {
+                    // Remove this row: destroy its cell entities and empty the grid slots.
+                    for (int c = 0; c < Columns; c++)
+                    {
+                        m_Cells[c, readRow]?.Destroy();
+                        m_Cells[c, readRow] = null;
+                    }
+                    cleared++;
+                }
+                else
+                {
+                    // Surviving row: drop it down to writeRow if any rows below it were cleared.
+                    if (writeRow != readRow)
+                    {
+                        for (int c = 0; c < Columns; c++)
+                        {
+                            Entity cell = m_Cells[c, readRow];
+                            m_Cells[c, writeRow] = cell;
+                            m_Cells[c, readRow] = null;
+                            if (cell != null)
+                                cell.LocalTranslation = CellToWorld(c, writeRow);
+                        }
+                    }
+                    writeRow++;
+                }
+            }
+
+            return cleared;
+        }
+
+        private bool IsRowFull(int row)
+        {
+            for (int c = 0; c < Columns; c++)
+                if (m_Cells[c, row] == null)
+                    return false;
+            return true;
+        }
     }
 }

@@ -3,12 +3,12 @@ using Timefall;
 namespace Tetris
 {
     // The single scripted entity in the Game scene. Owns the gameplay systems and drives the loop.
-    // 8.3: adds rotation (Up/X = CW, Z = CCW) with SRS wall kicks, on top of 8.2's movement, drops,
-    // and lock delay. A successful rotate while grounded resets the lock timer (within the cap).
+    // 8.6: scoring (line clears + drops), level-based gravity speed, a text HUD, and a game-over
+    // state with restart (R / Enter). Completes the playable game.
     public class GameManager : Entity
     {
-        private const int SpawnRow = 18;              // box bottom-left row at spawn (tunable)
-        private const float GravityInterval = 0.8f;
+        private const int SpawnRow = 18;
+        private const int PreviewCount = 5;
         private const float SoftDropInterval = 0.12f;
         private const float LockDelay = 0.5f;
         private const int MaxLockResets = 15;
@@ -16,7 +16,13 @@ namespace Tetris
         private Board m_Board = null!;
         private SevenBag m_Bag = null!;
         private Entity m_BoardNode = null!;
+        private Hud m_Hud = null!;
         private ActivePiece? m_Piece;
+
+        private readonly Scorer m_Scorer = new();
+        private readonly Queue<PieceType> m_Next = new();
+        private PieceType? m_HoldType;
+        private bool m_HoldUsed;
 
         private readonly DasRepeater m_Das = new();
         private float m_GravityTimer;
@@ -32,18 +38,43 @@ namespace Tetris
             SpawnWellBackdrop();
             m_BoardNode = Entity.Create("Board");
 
+            // Hud after the well so its cells render on top of it (creation-order draw).
+            m_Hud = new Hud(PreviewCount);
+
+            for (int i = 0; i < PreviewCount; i++)
+                m_Next.Enqueue(m_Bag.Next());
+
+            m_Hud.ShowHold(m_HoldType);
+            UpdateStats();
             SpawnNextPiece();
         }
 
         public override void OnUpdate(float ts)
         {
-            if (m_GameOver || m_Piece == null)
+            if (m_GameOver)
+            {
+                if (Input.IsKeyPressedThisFrame(KeyCode.R) || Input.IsKeyPressedThisFrame(KeyCode.Enter))
+                    SceneManager.LoadScene("Game");
+                return;
+            }
+
+            if (m_Piece == null)
                 return;
 
-            // 1. Hard drop: straight down until blocked, then lock immediately.
+            // Hold (C / Left-Shift) — once per piece.
+            if (!m_HoldUsed && (Input.IsKeyPressedThisFrame(KeyCode.C) || Input.IsKeyPressedThisFrame(KeyCode.LeftShift)))
+            {
+                Hold();
+                return;
+            }
+
+            // 1. Hard drop (scores 2 per cell).
             if (Input.IsKeyPressedThisFrame(KeyCode.Space))
             {
-                while (m_Piece.TryMove(0, -1, m_Board)) { }
+                int dist = 0;
+                while (m_Piece.TryMove(0, -1, m_Board))
+                    dist++;
+                m_Scorer.AddHardDrop(dist);
                 LockAndSpawn();
                 return;
             }
@@ -66,18 +97,23 @@ namespace Tetris
                 movedHorizontally = true;
             }
 
-            // 4. Gravity (soft drop shortens the interval).
+            // 4. Gravity (soft drop shortens the interval and scores 1 per cell; speed scales with level).
             bool softDrop = Input.IsKeyDown(KeyCode.Down) || Input.IsKeyDown(KeyCode.S);
             if (Input.IsKeyPressedThisFrame(KeyCode.Down) || Input.IsKeyPressedThisFrame(KeyCode.S))
                 m_GravityTimer = SoftDropInterval; // start soft-drop cadence fresh (no carried-over burst)
 
-            float interval = softDrop ? SoftDropInterval : GravityInterval;
+            float interval = softDrop ? SoftDropInterval : m_Scorer.GravityInterval;
             m_GravityTimer += ts;
             bool steppedDown = false;
             if (m_GravityTimer >= interval)
             {
                 m_GravityTimer -= interval;
                 steppedDown = m_Piece.TryMove(0, -1, m_Board);
+                if (steppedDown && softDrop)
+                {
+                    m_Scorer.AddSoftDrop(1);
+                    UpdateStats();
+                }
             }
 
             // 5. Lock delay.
@@ -88,7 +124,6 @@ namespace Tetris
             }
             else
             {
-                // A move OR rotate (that wasn't a downward step) resets the timer, up to the cap.
                 if ((movedHorizontally || rotated) && !steppedDown && m_LockResets < MaxLockResets)
                 {
                     m_LockTimer = 0f;
@@ -102,6 +137,8 @@ namespace Tetris
                     return;
                 }
             }
+
+            m_Hud.UpdateGhost(m_Piece, m_Board);
         }
 
         // -1 (left), +1 (right), or 0 when neither or both are held.
@@ -112,30 +149,72 @@ namespace Tetris
             return (right ? 1 : 0) - (left ? 1 : 0);
         }
 
-        private void LockAndSpawn()
+        // Swap the active piece into hold (once per piece; the flag resets on lock).
+        private void Hold()
         {
-            m_Piece!.Lock(m_Board, m_BoardNode);
+            PieceType current = m_Piece!.Type;
+            m_Piece.Destroy();
+
+            if (m_HoldType == null)
+            {
+                m_HoldType = current;
+                SpawnNextPiece();
+            }
+            else
+            {
+                PieceType swapIn = m_HoldType.Value;
+                m_HoldType = current;
+                SpawnPiece(swapIn);
+            }
+
+            m_HoldUsed = true;
             m_GravityTimer = 0f;
             m_LockTimer = 0f;
             m_LockResets = 0;
+            m_Hud.ShowHold(m_HoldType);
+        }
+
+        private void LockAndSpawn()
+        {
+            m_Piece!.Lock(m_Board, m_BoardNode);
+            int cleared = m_Board.ClearFullRows();
+            m_Scorer.AddLineClears(cleared);
+            UpdateStats();
+
+            m_GravityTimer = 0f;
+            m_LockTimer = 0f;
+            m_LockResets = 0;
+            m_HoldUsed = false;
             SpawnNextPiece();
         }
 
         private void SpawnNextPiece()
         {
-            PieceType type = m_Bag.Next();
+            PieceType type = m_Next.Dequeue();
+            m_Next.Enqueue(m_Bag.Next());
+            m_Hud.ShowNext(m_Next);
+            SpawnPiece(type);
+        }
+
+        private void SpawnPiece(PieceType type)
+        {
             int spawnCol = (Board.Columns - Tetromino.BoxSize(type)) / 2;
 
             if (!m_Board.CanPlace(Tetromino.CellsAt(type, 0, spawnCol, SpawnRow)))
             {
                 m_GameOver = true;
                 m_Piece = null;
-                Console.WriteLine("GAME OVER - spawn blocked.");
+                m_Hud.UpdateGhost(null, m_Board);
+                m_Hud.ShowGameOver(m_Scorer.Score);
+                Console.WriteLine($"GAME OVER - score {m_Scorer.Score}");
                 return;
             }
 
             m_Piece = new ActivePiece(m_Board, type, spawnCol, SpawnRow);
+            m_Hud.UpdateGhost(m_Piece, m_Board);
         }
+
+        private void UpdateStats() => m_Hud.ShowStats(m_Scorer.Score, m_Scorer.Level, m_Scorer.Lines);
 
         private void SpawnWellBackdrop()
         {

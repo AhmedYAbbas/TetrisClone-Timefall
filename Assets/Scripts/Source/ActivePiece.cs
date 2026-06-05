@@ -15,6 +15,8 @@ namespace Tetris
         private int m_AnchorCol;
         private int m_AnchorRow;
 
+        public PieceType Type => m_Type;
+
         public ActivePiece(Board board, PieceType type, int anchorCol, int anchorRow)
         {
             m_Type = type;
@@ -43,6 +45,20 @@ namespace Tetris
 
         public IEnumerable<(int col, int row)> Cells()
             => Tetromino.CellsAt(m_Type, m_Rotation, m_AnchorCol, m_AnchorRow);
+
+        // The absolute cells this piece would occupy if hard-dropped from its current position.
+        public (int col, int row)[] GhostCells(Board board)
+        {
+            int dropRow = m_AnchorRow;
+            while (board.CanPlace(Tetromino.CellsAt(m_Type, m_Rotation, m_AnchorCol, dropRow - 1)))
+                dropRow--;
+
+            (int x, int y)[] offsets = Tetromino.RotatedOffsets(m_Type, m_Rotation);
+            var cells = new (int col, int row)[4];
+            for (int i = 0; i < 4; i++)
+                cells[i] = (m_AnchorCol + offsets[i].x, dropRow + offsets[i].y);
+            return cells;
+        }
 
         public bool IsGrounded(Board board)
             => !board.CanPlace(Tetromino.CellsAt(m_Type, m_Rotation, m_AnchorCol, m_AnchorRow - 1));
@@ -105,5 +121,8 @@ namespace Tetris
 
             m_Parent.Destroy();
         }
+
+        // Removes this (un-locked) piece from the scene — used by hold-swap.
+        public void Destroy() => m_Parent.Destroy();
     }
 }
