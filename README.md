@@ -7,7 +7,7 @@ changes** required to build it.
 
 ## Why this project exists
 
-TetrisClone is Phase 8 of the Timefall engine's roadmap: a full, non-trivial game used as an
+TetrisClone is a full, non-trivial game used as an
 end-to-end proving ground for the engine's scripting layer. Tetris was chosen because it's
 small enough to finish, but its rules (SRS rotation + kicks, DAS/ARR input timing, lock delay,
 scoring/leveling) exercise input handling, timing, collision, and rendering in ways a toy demo
